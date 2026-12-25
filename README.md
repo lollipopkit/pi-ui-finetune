@@ -72,7 +72,13 @@ PIUF_DEBUG=false
 ### Colors
 
 Every element takes a pi theme token (`accent`, `success`, `mdHeading`, …), a hex color
-(`#4ec9b0`), an `oklch(…)` / `okhsl(…)` color or a 0-255 palette index. Unset ones follow the theme.
+(`#4ec9b0`), an `oklch(…)` / `okhsl(…)` color or a 0-255 palette index. The spinner is light pink by
+default; everything else follows the theme. Set them where pi inherits its environment, e.g. in fish:
+
+```fish
+set -Ux PIUF_COLOR_TITLE '#f5a9c8'
+set -Ux PIUF_COLOR_RUNNING '#f5a9c8'
+```
 
 ```bash
 PIUF_COLOR_SUCCESS=#4ec9b0
@@ -95,8 +101,8 @@ PIUF_COLOR_FOOTER=245
 | `PIUF_COLOR_DIFF_ADDED` | `toolDiffAdded` | Added diff lines |
 | `PIUF_COLOR_DIFF_REMOVED` | `toolDiffRemoved` | Removed diff lines |
 | `PIUF_COLOR_DIFF_CONTEXT` | `toolDiffContext` | Diff context lines |
-| `PIUF_COLOR_SPINNER` | `borderAccent` | Spinner glyph and `Working…` |
-| `PIUF_COLOR_SPINNER_SHIMMER` | `customMessageLabel` | Spinner highlight sweep |
+| `PIUF_COLOR_SPINNER` | `#f5a9c8` | Spinner glyph and `Working…` |
+| `PIUF_COLOR_SPINNER_SHIMMER` | `#ffd9e8` | Spinner highlight sweep |
 | `PIUF_COLOR_SPINNER_DETAIL` | `dim` | `(12s · ↓ 1.2k tokens · …)`; thinking pulses toward `SPINNER_SHIMMER` |
 
 `PIUF_*` variables are also read from a `.env` file in the working directory.

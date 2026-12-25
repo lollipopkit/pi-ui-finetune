@@ -2,7 +2,10 @@ import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { type Color, foregroundAnsi, parseColor } from "@earendil-works/pi-tui";
 import { LOG_PREFIX } from "./log.js";
 
-/** Elements this extension paints, with the pi theme token each one uses by default. */
+/**
+ * Elements this extension paints and their defaults: a pi theme token, or a concrete color for the accent that gives
+ * the extension its look (light pink, where Claude Code uses orange).
+ */
 export const COLOR_DEFAULTS = {
 	success: "success",
 	error: "error",
@@ -17,10 +20,10 @@ export const COLOR_DEFAULTS = {
 	diffAdded: "toolDiffAdded",
 	diffRemoved: "toolDiffRemoved",
 	diffContext: "toolDiffContext",
-	spinner: "borderAccent",
-	spinnerShimmer: "customMessageLabel",
+	spinner: "#f5a9c8",
+	spinnerShimmer: "#ffd9e8",
 	spinnerDetail: "dim",
-} as const satisfies Record<string, ThemeColor | undefined>;
+} as const satisfies Record<string, string | undefined>;
 
 export type ColorRole = keyof typeof COLOR_DEFAULTS;
 export type Paint = (role: ColorRole, text: string) => string;
@@ -61,11 +64,26 @@ export function readColorOverrides(): Partial<Record<ColorRole, ColorSpec>> {
 		const spec = parseSpec(raw);
 		if (spec === undefined) {
 			const hint = BARE_HEX_RE.test(raw.trim()) ? ` (did you mean #${raw.trim()}?)` : "";
-			console.warn(`${LOG_PREFIX} Invalid ${name}=${raw}${hint}; using the theme color.`);
+			console.warn(`${LOG_PREFIX} Invalid ${name}=${raw}${hint}; using the default.`);
 		}
 		else overrides[role] = spec;
 	}
 	return overrides;
+}
+
+type Resolved = { readonly token: ThemeColor } | { readonly color: Color } | undefined;
+
+const DEFAULT_SPECS = Object.fromEntries(
+	Object.entries(COLOR_DEFAULTS).map(([role, raw]) => [role, raw === undefined ? undefined : parseSpec(raw)]),
+) as Record<ColorRole, ColorSpec | undefined>;
+
+function isToken(theme: Theme, token: string): token is ThemeColor {
+	try {
+		theme.getFgAnsi(token as ThemeColor);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 export class Palette {
@@ -74,17 +92,14 @@ export class Palette {
 	constructor(private readonly overrides: Partial<Record<ColorRole, ColorSpec>>) {}
 
 	/**
-	 * Checks token overrides against the active theme. Run outside rendering: unknown tokens fall back to the theme
-	 * color silently while drawing, since writing to the terminal mid-frame would corrupt the TUI.
+	 * Checks token overrides against the active theme. Run outside rendering: unknown tokens fall back to the default
+	 * silently while drawing, since writing to the terminal mid-frame would corrupt the TUI.
 	 */
 	validate(theme: Theme): string[] {
 		this.badRoles.clear();
 		const problems: string[] = [];
 		for (const [role, spec] of Object.entries(this.overrides) as Array<[ColorRole, ColorSpec]>) {
-			if (!("token" in spec)) continue;
-			try {
-				theme.getFgAnsi(spec.token as ThemeColor);
-			} catch {
+			if ("token" in spec && !isToken(theme, spec.token)) {
 				this.badRoles.add(role);
 				problems.push(`${envName(role)}: unknown theme color "${spec.token}"`);
 			}
@@ -97,40 +112,39 @@ export class Palette {
 	}
 
 	fg(theme: Theme, role: ColorRole, text: string): string {
-		const spec = this.overrides[role];
-		if (spec !== undefined && "color" in spec) {
-			return `${foregroundAnsi(spec.color, theme.getColorMode())}${text}${FG_RESET}`;
-		}
-		const token = this.token(theme, role);
-		return token === undefined ? text : theme.fg(token, text);
+		const resolved = this.resolve(theme, role);
+		if (resolved === undefined) return text;
+		return "token" in resolved
+			? theme.fg(resolved.token, text)
+			: `${foregroundAnsi(resolved.color, theme.getColorMode())}${text}${FG_RESET}`;
 	}
 
 	/** Opening escape sequence of a role, for recoloring text another renderer already painted. */
 	ansi(theme: Theme, role: ColorRole): string {
-		const spec = this.overrides[role];
-		if (spec !== undefined && "color" in spec) return foregroundAnsi(spec.color, theme.getColorMode());
-		const token = this.token(theme, role);
-		return token === undefined ? "" : theme.getFgAnsi(token);
+		const resolved = this.resolve(theme, role);
+		if (resolved === undefined) return "";
+		return "token" in resolved
+			? theme.getFgAnsi(resolved.token)
+			: foregroundAnsi(resolved.color, theme.getColorMode());
 	}
 
 	/** Concrete color of a role, for blending. */
 	color(theme: Theme, role: ColorRole): Color | undefined {
-		const spec = this.overrides[role];
-		if (spec !== undefined && "color" in spec) return spec.color;
-		const token = this.token(theme, role);
-		return token === undefined ? undefined : theme.colors[token];
+		const resolved = this.resolve(theme, role);
+		if (resolved === undefined) return undefined;
+		return "token" in resolved ? theme.colors[resolved.token] : resolved.color;
 	}
 
-	private token(theme: Theme, role: ColorRole): ThemeColor | undefined {
-		const spec = this.overrides[role];
-		const fallback = COLOR_DEFAULTS[role];
-		if (spec === undefined || !("token" in spec) || this.badRoles.has(role)) return fallback;
-		try {
-			theme.getFgAnsi(spec.token as ThemeColor);
-			return spec.token as ThemeColor;
-		} catch {
+	private resolve(theme: Theme, role: ColorRole): Resolved {
+		const override = this.overrides[role];
+		if (override !== undefined && !this.badRoles.has(role)) {
+			if ("color" in override) return override;
+			if (isToken(theme, override.token)) return { token: override.token };
 			this.badRoles.add(role);
-			return fallback;
 		}
+		const fallback = DEFAULT_SPECS[role];
+		if (fallback === undefined) return undefined;
+		if ("color" in fallback) return fallback;
+		return isToken(theme, fallback.token) ? { token: fallback.token } : undefined;
 	}
 }

@@ -62,7 +62,12 @@ PIUF_DEBUG=false
 
 ### 颜色
 
-每个元素都可以填 pi 主题 token(`accent`、`success`、`mdHeading` 等)、十六进制颜色(`#4ec9b0`)、`oklch(…)` / `okhsl(…)` 或 0-255 调色板序号。未设置的跟随主题。
+每个元素都可以填 pi 主题 token(`accent`、`success`、`mdHeading` 等)、十六进制颜色(`#4ec9b0`)、`oklch(…)` / `okhsl(…)` 或 0-255 调色板序号。Spinner 默认浅粉色，其余跟随主题。在 pi 继承的环境中设置即可，例如 fish：
+
+```fish
+set -Ux PIUF_COLOR_TITLE '#f5a9c8'
+set -Ux PIUF_COLOR_RUNNING '#f5a9c8'
+```
 
 ```bash
 PIUF_COLOR_SUCCESS=#4ec9b0
@@ -85,8 +90,8 @@ PIUF_COLOR_FOOTER=245
 | `PIUF_COLOR_DIFF_ADDED` | `toolDiffAdded` | diff 新增行 |
 | `PIUF_COLOR_DIFF_REMOVED` | `toolDiffRemoved` | diff 删除行 |
 | `PIUF_COLOR_DIFF_CONTEXT` | `toolDiffContext` | diff 上下文行 |
-| `PIUF_COLOR_SPINNER` | `borderAccent` | Spinner 图标与 `Working…` |
-| `PIUF_COLOR_SPINNER_SHIMMER` | `customMessageLabel` | Spinner 扫光高亮 |
+| `PIUF_COLOR_SPINNER` | `#f5a9c8` | Spinner 图标与 `Working…` |
+| `PIUF_COLOR_SPINNER_SHIMMER` | `#ffd9e8` | Spinner 扫光高亮 |
 | `PIUF_COLOR_SPINNER_DETAIL` | `dim` | `(12s · ↓ 1.2k tokens · …)`；思考文字会向 `SPINNER_SHIMMER` 脉动 |
 
 扩展也会读取当前目录 `.env` 中的 `PIUF_*` 变量，真实环境变量优先。

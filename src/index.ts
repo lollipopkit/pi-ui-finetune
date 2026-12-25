@@ -17,7 +17,7 @@ export default async function piUiFinetune(pi: ExtensionAPI): Promise<void> {
 		if (!ctx.hasUI) return;
 		const problems = palette.validate(ctx.ui.theme);
 		if (problems.length > 0) {
-			ctx.ui.notify(`${LOG_PREFIX} ${problems.join("; ")}. Using theme colors instead.`, "warning");
+			ctx.ui.notify(`${LOG_PREFIX} ${problems.join("; ")}. Using defaults instead.`, "warning");
 		}
 	});
 
