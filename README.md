@@ -9,7 +9,7 @@ calls the way Claude Code does.
  ⏺ Reading 2 files, running 1 shell command · 3s… (ctrl+o to expand)
    ⎿  $ npm test (3s · 12 lines)
 
-   Read 2 files, ran 1 shell command (ctrl+o to expand)
+ ⏺ Read 2 files, ran 1 shell command (ctrl+o to expand)
 
  ⏺ Edit(src/index.ts)
    ⎿   1 a
@@ -30,6 +30,9 @@ calls the way Claude Code does.
   running, green, red, or yellow when interrupted) and a `⎿` result.
 - A run that finishes normally and takes at least a second ends with
   `✻ Worked for … · done …`. Time spent waiting on dialogs is not counted.
+- While the agent works, the working row reads `⬥ Working… (12s · ↓ 1.2k tokens · thinking with high effort)`
+  with a pulsing diamond and a shimmering verb. Long thinking reads `thinking more`, `thinking some more`, then
+  `almost done thinking`, and `thought for 8s` shows briefly once it ends. Details drop off as the terminal narrows, the interrupt key first. Token counts are estimated while a reply streams.
 - `ctrl+o` expands everything; clicking a summary row expands that group.
 - Only pi's own tools are restyled: a tool replaced by another extension keeps
   its renderer.
@@ -56,12 +59,45 @@ PIUF_GROUP_TOOLS=true
 # Show "Worked for …" after each finished run. Default: true
 PIUF_TURN_FOOTER=true
 
+# Claude Code style working row. Default: true
+PIUF_SPINNER=true
+
 # Bash output lines shown while collapsed. Default: 3
 PIUF_BASH_PREVIEW_LINES=3
 
 # Enable debug logging. Default: false
 PIUF_DEBUG=false
 ```
+
+### Colors
+
+Every element takes a pi theme token (`accent`, `success`, `mdHeading`, …), a hex color
+(`#4ec9b0`), an `oklch(…)` / `okhsl(…)` color or a 0-255 palette index. Unset ones follow the theme.
+
+```bash
+PIUF_COLOR_SUCCESS=#4ec9b0
+PIUF_COLOR_SPINNER=accent
+PIUF_COLOR_FOOTER=245
+```
+
+| Variable | Default | Element |
+| --- | --- | --- |
+| `PIUF_COLOR_SUCCESS` | `success` | Done dots |
+| `PIUF_COLOR_ERROR` | `error` | Failed dots and error output |
+| `PIUF_COLOR_WARNING` | `warning` | Interrupted dots, truncation notes |
+| `PIUF_COLOR_RUNNING` | `dim` | Running and queued dots |
+| `PIUF_COLOR_TITLE` | none | Tool names like `Read`, `Bash` |
+| `PIUF_COLOR_LEAD` | `dim` | `⎿` result marker |
+| `PIUF_COLOR_SUMMARY` | `muted` | Finished group summaries |
+| `PIUF_COLOR_MUTED` | `muted` | Hints, stats, timers, live output |
+| `PIUF_COLOR_OUTPUT` | `toolOutput` | Tool output |
+| `PIUF_COLOR_FOOTER` | `muted` | `✻ Worked for …` |
+| `PIUF_COLOR_DIFF_ADDED` | `toolDiffAdded` | Added diff lines |
+| `PIUF_COLOR_DIFF_REMOVED` | `toolDiffRemoved` | Removed diff lines |
+| `PIUF_COLOR_DIFF_CONTEXT` | `toolDiffContext` | Diff context lines |
+| `PIUF_COLOR_SPINNER` | `borderAccent` | Spinner glyph and `Working…` |
+| `PIUF_COLOR_SPINNER_SHIMMER` | `customMessageLabel` | Spinner highlight sweep |
+| `PIUF_COLOR_SPINNER_DETAIL` | `dim` | `(12s · ↓ 1.2k tokens · …)`; thinking pulses toward `SPINNER_SHIMMER` |
 
 `PIUF_*` variables are also read from a `.env` file in the working directory.
 Real environment variables take precedence.

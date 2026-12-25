@@ -1,5 +1,5 @@
-import type { Theme } from "@earendil-works/pi-coding-agent";
 import { type Component, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import type { Paint } from "./color.js";
 
 export const STATUS_DOT = process.platform === "darwin" ? "⏺" : "●";
 export const RESULT_LEAD = "  ⎿  ";
@@ -52,26 +52,26 @@ export function wrapHanging(text: string, width: number, indent: number): string
 	});
 }
 
-export function statusDot(theme: Theme, state: DotState, visible: boolean): string {
+export function statusDot(paint: Paint, state: DotState, visible: boolean): string {
 	switch (state) {
 		case "success":
-			return theme.fg("success", STATUS_DOT);
+			return paint("success", STATUS_DOT);
 		case "error":
-			return theme.fg("error", STATUS_DOT);
+			return paint("error", STATUS_DOT);
 		case "unknown":
-			return theme.fg("warning", STATUS_DOT);
+			return paint("warning", STATUS_DOT);
 		case "busy":
-			return visible ? theme.fg("dim", STATUS_DOT) : " ";
+			return visible ? paint("running", STATUS_DOT) : " ";
 		case "idle":
-			return theme.fg("dim", STATUS_DOT);
+			return paint("running", STATUS_DOT);
 	}
 }
 
 /** `⎿`-led result block; every body line is wrapped under the result column. */
-export function resultRows(theme: Theme, body: readonly string[], width: number): string[] {
+export function resultRows(paint: Paint, body: readonly string[], width: number): string[] {
 	if (width <= RESULT_INDENT.length + 1) return body.flatMap((line) => wrapHanging(line, width, 0));
 	const inner = width - RESULT_INDENT.length;
-	const lead = theme.fg("dim", RESULT_LEAD);
+	const lead = paint("lead", RESULT_LEAD);
 	return body.flatMap((line, lineIndex) => {
 		const chunks = line === "" ? [""] : wrapTextWithAnsi(line, inner);
 		return chunks.map((chunk, chunkIndex) =>

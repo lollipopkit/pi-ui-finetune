@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Palette } from "./color.js";
 import { formatDuration } from "./format.js";
 import { HEADER_INDENT, Rows, wrapHanging } from "./render.js";
 
@@ -27,7 +28,7 @@ function doneTime(timestamp: number): string {
  * from the first `agent_start` to `agent_settled`, so retries and auto-compaction count; time spent waiting on
  * extension dialogs does not.
  */
-export function registerTurnFooter(pi: ExtensionAPI, enabled: boolean): void {
+export function registerTurnFooter(pi: ExtensionAPI, enabled: boolean, palette: Palette): void {
 	let startedAt: number | undefined;
 	let elapsed = 0;
 	let running = false;
@@ -88,7 +89,7 @@ export function registerTurnFooter(pi: ExtensionAPI, enabled: boolean): void {
 		return new Rows(
 			(width) =>
 				wrapHanging(text, width, HEADER_INDENT.length).map((line) =>
-					theme.fg("muted", line),
+					palette.fg(theme, "footer", line),
 				),
 			pad,
 		);

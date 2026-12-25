@@ -7,7 +7,8 @@ import {
 	type ToolRenderers,
 	type ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
-import type { Component } from "@earendil-works/pi-tui";
+import { type Component, stripTerminalSequences } from "@earendil-works/pi-tui";
+import type { Palette, Paint } from "./color.js";
 import type { Config } from "./config.js";
 import {
 	formatDuration,
@@ -41,6 +42,7 @@ const LIVE_TAIL_LINES = 5;
 const ERROR_PREVIEW_LINES = 3;
 const DIFF_PREVIEW_LINES = 20;
 const MAX_TITLE_CHARS = 300;
+const DIFF_LINE_END_RE = /\x1b\[(?:22;)?39m$/;
 const EMPTY_RESULT_RE = /^(no matches found|no files found|\(empty directory\))/i;
 
 type Context = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
@@ -53,6 +55,7 @@ interface ResultLike {
 interface RowView {
 	readonly toolName: string;
 	readonly theme: Theme;
+	readonly paint: Paint;
 	readonly ctx: Context;
 	readonly expanded: boolean;
 }
@@ -68,8 +71,8 @@ function expandHint(ctx: Context): string {
 	return `${ctx.keyText("app.tools.expand")} to expand`;
 }
 
-function moreLines(theme: Theme, ctx: Context, count: number): string {
-	return theme.fg(
+function moreLines(paint: Paint, ctx: Context, count: number): string {
+	return paint(
 		"muted",
 		`… +${count} ${pluralize(count, "line")} (${expandHint(ctx)})`,
 	);
@@ -89,12 +92,12 @@ function preview(
 		const shown = lines.slice(-EXPANDED_LINES).map(paint);
 		const skipped = lines.length - shown.length;
 		return skipped > 0
-			? [view.theme.fg("muted", `… ${skipped} earlier ${pluralize(skipped, "line")} omitted`), ...shown]
+			? [view.paint("muted", `… ${skipped} earlier ${pluralize(skipped, "line")} omitted`), ...shown]
 			: shown;
 	}
 	const shown = lines.slice(0, limit).map(paint);
 	const rest = lines.length - shown.length;
-	if (rest > 0) shown.push(moreLines(view.theme, view.ctx, rest));
+	if (rest > 0) shown.push(moreLines(view.paint, view.ctx, rest));
 	return shown;
 }
 
@@ -132,26 +135,27 @@ function readLabel(ctx: Context, args: unknown): string {
 }
 
 function title(view: RowView, args: unknown, groups: ToolGroups): string {
-	const { ctx, theme } = view;
-	const muted = (text: string) => theme.fg("muted", text);
+	const { ctx, paint } = view;
+	const muted = (text: string) => paint("muted", text);
+	const name = (text: string) => view.theme.bold(paint("title", text));
 	switch (view.toolName) {
 		case "read":
-			return `${theme.bold("Read")}(${readLabel(ctx, args)})`;
+			return `${name("Read")}(${readLabel(ctx, args)})`;
 		case "grep":
 		case "find":
-			return `${theme.bold("Search")}(${searchLabel(ctx, args)})`;
+			return `${name("Search")}(${searchLabel(ctx, args)})`;
 		case "ls":
-			return `${theme.bold("List")}(${pathLabel(ctx, stringArg(args, "path") ?? ctx.cwd)})`;
+			return `${name("List")}(${pathLabel(ctx, stringArg(args, "path") ?? ctx.cwd)})`;
 		case "edit":
-			return `${theme.bold("Edit")}(${pathLabel(ctx, stringArg(args, "path", "file_path"))})`;
+			return `${name("Edit")}(${pathLabel(ctx, stringArg(args, "path", "file_path"))})`;
 		case "write":
-			return `${theme.bold("Write")}(${pathLabel(ctx, stringArg(args, "path", "file_path"))})`;
+			return `${name("Write")}(${pathLabel(ctx, stringArg(args, "path", "file_path"))})`;
 		case "bash": {
 			const command = stringArg(args, "command");
 			const elapsed = groups.shellElapsed(ctx.toolCallId);
 			const timeout = numberArg(args, "timeout");
 			return [
-				`${theme.bold("Bash")}(${command === undefined ? "…" : commandLabel(command, view.expanded)})`,
+				`${name("Bash")}(${command === undefined ? "…" : commandLabel(command, view.expanded)})`,
 				elapsed === undefined ? "" : muted(` · ${formatDuration(elapsed)}`),
 				timeout === undefined || timeout <= 0
 					? ""
@@ -159,26 +163,26 @@ function title(view: RowView, args: unknown, groups: ToolGroups): string {
 			].join("");
 		}
 		default:
-			return theme.bold(view.toolName);
+			return name(view.toolName);
 	}
 }
 
 function errorBody(view: RowView, text: string): string[] {
 	const lines = outputLines(text);
-	if (lines.length === 0) return [view.theme.fg("error", "Error")];
+	if (lines.length === 0) return [view.paint("error", "Error")];
 	return preview(view, lines, ERROR_PREVIEW_LINES, (line) =>
-		view.theme.fg("error", line),
+		view.paint("error", line),
 	);
 }
 
 function countBody(view: RowView, lines: readonly string[], stat: string): string[] {
-	const { theme } = view;
+	const { theme, paint } = view;
 	const only = lines.length === 1 ? lines[0] : undefined;
 	if (lines.length === 0 || (only !== undefined && EMPTY_RESULT_RE.test(only))) {
-		return [theme.fg("muted", only ?? "No results")];
+		return [paint("muted", only ?? "No results")];
 	}
-	if (view.expanded) return preview(view, lines, EXPANDED_LINES, (line) => theme.fg("toolOutput", line));
-	return [`${stat} ${theme.fg("muted", `(${expandHint(view.ctx)})`)}`];
+	if (view.expanded) return preview(view, lines, EXPANDED_LINES, (line) => paint("output", line));
+	return [`${stat} ${paint("muted", `(${expandHint(view.ctx)})`)}`];
 }
 
 function bashBody(
@@ -187,22 +191,22 @@ function bashBody(
 	partial: boolean,
 	previewLines: number,
 ): string[] {
-	const { theme } = view;
+	const { paint } = view;
 	const lines = outputLines(text);
 	if (partial) {
-		if (lines.length === 0) return [theme.fg("muted", "Running…")];
-		const tail = lines.slice(-LIVE_TAIL_LINES).map((line) => theme.fg("muted", line));
+		if (lines.length === 0) return [paint("muted", "Running…")];
+		const tail = lines.slice(-LIVE_TAIL_LINES).map((line) => paint("muted", line));
 		const above = lines.length - tail.length;
 		return above > 0
-			? [theme.fg("muted", `… +${above} ${pluralize(above, "line")}`), ...tail]
+			? [paint("muted", `… +${above} ${pluralize(above, "line")}`), ...tail]
 			: tail;
 	}
-	if (lines.length === 0) return [theme.fg("muted", "(No output)")];
-	return preview(view, lines, previewLines, (line) => theme.fg("toolOutput", line));
+	if (lines.length === 0) return [paint("muted", "(No output)")];
+	return preview(view, lines, previewLines, (line) => paint("output", line));
 }
 
 function writeBody(view: RowView, args: unknown): string[] {
-	const { theme } = view;
+	const { theme, paint } = view;
 	const content = typeof args === "object" && args !== null
 		? (args as Record<string, unknown>).content
 		: undefined;
@@ -210,18 +214,40 @@ function writeBody(view: RowView, args: unknown): string[] {
 	const total = content === "" ? 0 : content.replace(/\n$/, "").split("\n").length;
 	const stat = `Wrote ${theme.bold(String(total))} ${pluralize(total, "line")}`;
 	if (!view.expanded) {
-		return [total === 0 ? stat : `${stat} ${theme.fg("muted", `(${expandHint(view.ctx)})`)}`];
+		return [total === 0 ? stat : `${stat} ${paint("muted", `(${expandHint(view.ctx)})`)}`];
 	}
 	const path = stringArg(args, "path", "file_path");
 	const lang = path === undefined ? undefined : getLanguageFromPath(path);
 	return [stat, ...preview(view, highlightCode(sanitize(content), lang), EXPANDED_LINES, (l) => l)];
 }
 
-function editBody(view: RowView, result: ResultLike): string[] {
+/**
+ * pi's `renderDiff` paints whole lines with the theme's diff tokens; swap in overridden colors. The role comes from
+ * the line's sign, since two tokens may share a color.
+ */
+function recolorDiff(view: RowView, palette: Palette, line: string): string {
+	const sign = stripTerminalSequences(line).charAt(0);
+	const [token, role] =
+		sign === "+"
+			? (["toolDiffAdded", "diffAdded"] as const)
+			: sign === "-"
+				? (["toolDiffRemoved", "diffRemoved"] as const)
+				: (["toolDiffContext", "diffContext"] as const);
+	const from = view.theme.getFgAnsi(token);
+	const to = palette.ansi(view.theme, role);
+	if (to === from || !line.startsWith(from)) return line;
+	// Re-wrap so the closing sequence matches the new color (faint tokens close with SGR 22).
+	const inner = line.slice(from.length).replace(DIFF_LINE_END_RE, "").replaceAll(from, to);
+	return palette.fg(view.theme, role, inner);
+}
+
+function editBody(view: RowView, result: ResultLike, palette: Palette): string[] {
 	const details = result.details as { diff?: unknown } | undefined;
 	const diff = typeof details?.diff === "string" ? details.diff : "";
-	if (diff === "") return [view.theme.fg("muted", sanitize(textContent(result.content)))];
-	return preview(view, renderDiff(sanitize(diff)).split("\n"), DIFF_PREVIEW_LINES, (line) => line);
+	if (diff === "") return [view.paint("muted", sanitize(textContent(result.content)))];
+	return preview(view, renderDiff(sanitize(diff)).split("\n"), DIFF_PREVIEW_LINES, (line) =>
+		recolorDiff(view, palette, line),
+	);
 }
 
 function resultBody(
@@ -229,8 +255,9 @@ function resultBody(
 	result: ResultLike,
 	options: ToolRenderResultOptions,
 	config: Config,
+	palette: Palette,
 ): string[] {
-	const { theme, ctx } = view;
+	const { theme, paint, ctx } = view;
 	const text = textContent(result.content);
 	if (ctx.isError) return errorBody(view, text);
 	const lines = outputLines(text);
@@ -239,7 +266,7 @@ function resultBody(
 			if (result.content.some((part) => part.type === "image")) return ["Read image"];
 			const details = result.details as { truncation?: { truncated?: boolean } } | undefined;
 			const truncated = details?.truncation?.truncated === true;
-			const stat = `Read ${theme.bold(String(lines.length))} ${pluralize(lines.length, "line")}${truncated ? theme.fg("warning", " (truncated)") : ""}`;
+			const stat = `Read ${theme.bold(String(lines.length))} ${pluralize(lines.length, "line")}${truncated ? paint("warning", " (truncated)") : ""}`;
 			return countBody(view, lines, stat);
 		}
 		case "grep":
@@ -251,11 +278,11 @@ function resultBody(
 		case "bash":
 			return bashBody(view, text, options.isPartial, config.bashPreviewLines);
 		case "edit":
-			return editBody(view, result);
+			return editBody(view, result, palette);
 		case "write":
 			return writeBody(view, ctx.args);
 		default:
-			return preview(view, lines, config.bashPreviewLines, (line) => theme.fg("toolOutput", line));
+			return preview(view, lines, config.bashPreviewLines, (line) => paint("output", line));
 	}
 }
 
@@ -285,16 +312,18 @@ function countGroup(group: ToolGroup): Counts {
 	return counts;
 }
 
-/** `Read 2 files, ran 1 shell command (1 failed)` — present tense while the group is live. */
-function groupSummary(theme: Theme, group: ToolGroup): string {
+/**
+ * `Read 2 files, ran 1 shell command (1 failed)` — present tense while the group is live. Counts are bold; each
+ * segment is painted on its own so bold's reset does not cut the color short.
+ */
+function groupSummary(theme: Theme, paint: (text: string) => string, group: ToolGroup): string {
 	const counts = countGroup(group);
 	const parts = (Object.keys(SUMMARY) as Array<keyof Counts>).flatMap((kind) => {
 		const count = counts[kind];
 		if (count === 0) return [];
 		const words = SUMMARY[kind];
-		return [`${group.live ? words.live : words.done} ${theme.bold(String(count))} ${count === 1 ? words.one : words.many}`];
+		return [{ verb: group.live ? words.live : words.done, count, noun: count === 1 ? words.one : words.many }];
 	});
-	const text = parts.join(", ");
 	const failed = group.members.filter((m) => m.status === "error").length;
 	const interrupted = group.members.filter((m) => m.status === "interrupted").length;
 	const outcome = [
@@ -303,17 +332,23 @@ function groupSummary(theme: Theme, group: ToolGroup): string {
 	]
 		.filter(Boolean)
 		.join(", ");
-	const capped = text.charAt(0).toUpperCase() + text.slice(1);
-	return outcome === "" ? capped : `${capped} (${outcome})`;
+	const text = parts
+		.map(({ verb, count, noun }, index) => {
+			const lead = index === 0 ? verb.charAt(0).toUpperCase() + verb.slice(1) : verb;
+			const sep = index === 0 ? "" : ", ";
+			return `${paint(`${sep}${lead} `)}${theme.bold(paint(String(count)))}${paint(` ${noun}`)}`;
+		})
+		.join("");
+	return outcome === "" ? text : `${text}${paint(` (${outcome})`)}`;
 }
 
 function groupRows(
 	theme: Theme,
+	paint: Paint,
 	ctx: Context,
 	group: ToolGroup,
 	groups: ToolGroups,
 ): (width: number) => string[] {
-	const summary = groupSummary(theme, group);
 	const hint = ` (${expandHint(ctx)})`;
 	const lastFailed = group.members.at(-1)?.status === "error";
 	const interrupted = group.members.some((m) => m.status === "interrupted");
@@ -321,10 +356,10 @@ function groupRows(
 	let activity: string | undefined;
 	if (group.live) {
 		const dot = lastFailed
-			? statusDot(theme, "error", true)
-			: statusDot(theme, "busy", groups.dotVisible());
+			? statusDot(paint, "error", true)
+			: statusDot(paint, "busy", groups.dotVisible());
 		const elapsed = groups.groupElapsed(group);
-		header = `${dot} ${summary}${elapsed === undefined ? "" : theme.fg("muted", ` · ${formatDuration(elapsed)}`)}…${theme.fg("muted", hint)}`;
+		header = `${dot} ${groupSummary(theme, (text) => text, group)}${elapsed === undefined ? "" : paint("muted", ` · ${formatDuration(elapsed)}`)}…${paint("muted", hint)}`;
 		const text = groups.activity(group);
 		if (text !== undefined) {
 			const suffix =
@@ -333,15 +368,12 @@ function groupRows(
 					: text.lines > 0
 						? ` (${formatDuration(text.elapsedMs)} · ${text.lines} ${pluralize(text.lines, "line")})`
 						: ` (${formatDuration(text.elapsedMs)})`;
-			activity = theme.fg("muted", `${RESULT_LEAD}${text.hint}${suffix}`);
+			activity = `${paint("lead", RESULT_LEAD)}${paint("muted", `${text.hint}${suffix}`)}`;
 		}
 	} else {
-		const gutter = lastFailed
-			? `${statusDot(theme, "error", true)} `
-			: interrupted
-				? `${statusDot(theme, "unknown", true)} `
-				: HEADER_INDENT;
-		header = `${gutter}${theme.fg("muted", `${summary}${hint}`)}`;
+		const state = lastFailed ? "error" : interrupted ? "unknown" : "success";
+		const summary = groupSummary(theme, (text) => paint("summary", text), group);
+		header = `${statusDot(paint, state, true)} ${summary}${paint("summary", hint)}`;
 	}
 	return (width) => [
 		...wrapHanging(header, width, HEADER_INDENT.length),
@@ -352,6 +384,7 @@ function groupRows(
 export function createRenderers(
 	groups: ToolGroups,
 	config: Config,
+	palette: Palette,
 ): Map<string, ToolRenderers> {
 	const renderers = new Map<string, ToolRenderers>();
 	for (const toolName of RENDERED_TOOLS) {
@@ -360,23 +393,24 @@ export function createRenderers(
 			renderShell: "self",
 			renderCall(args: unknown, theme: Theme, ctx: Context): Component {
 				groups.track(ctx.toolCallId, ctx.invalidate);
+				const paint = palette.paint(theme);
 				const membership = groups.membership(ctx.toolCallId, ctx.expanded);
 				if (membership !== undefined && !membership.group.expanded) {
 					return membership.leader
-						? new Rows(groupRows(theme, ctx, membership.group, groups), ctx.outputPad)
+						? new Rows(groupRows(theme, paint, ctx, membership.group, groups), ctx.outputPad)
 						: hidden;
 				}
-				const view = { toolName, theme, ctx, expanded: ctx.expanded };
-				const dot = statusDot(theme, dotState(ctx, groups.statusOf(ctx.toolCallId)), groups.dotVisible());
+				const view = { toolName, theme, paint, ctx, expanded: ctx.expanded };
+				const dot = statusDot(paint, dotState(ctx, groups.statusOf(ctx.toolCallId)), groups.dotVisible());
 				const header = `${dot} ${title(view, args, groups)}`;
 				const unavailable =
 					groups.statusOf(ctx.toolCallId) === "interrupted" && ctx.isPartial
-						? theme.fg("warning", "Result unavailable (interrupted)")
+						? paint("warning", "Result unavailable (interrupted)")
 						: undefined;
 				return new Rows(
 					(width) => [
 						...wrapHanging(header, width, HEADER_INDENT.length),
-						...(unavailable === undefined ? [] : resultRows(theme, [unavailable], width)),
+						...(unavailable === undefined ? [] : resultRows(paint, [unavailable], width)),
 					],
 					ctx.outputPad,
 				);
@@ -389,11 +423,12 @@ export function createRenderers(
 			): Component {
 				const membership = groups.membership(ctx.toolCallId, ctx.expanded);
 				if (membership !== undefined && !membership.group.expanded) return hidden;
-				const view = { toolName, theme, ctx, expanded: options.expanded };
-				const body = resultBody(view, result, options, config);
+				const paint = palette.paint(theme);
+				const view = { toolName, theme, paint, ctx, expanded: options.expanded };
+				const body = resultBody(view, result, options, config, palette);
 				return body.length === 0
 					? hidden
-					: new Rows((width) => resultRows(theme, body, width), ctx.outputPad);
+					: new Rows((width) => resultRows(paint, body, width), ctx.outputPad);
 			},
 		});
 	}

@@ -8,7 +8,7 @@
  ⏺ Reading 2 files, running 1 shell command · 3s… (ctrl+o to expand)
    ⎿  $ npm test (3s · 12 lines)
 
-   Read 2 files, ran 1 shell command (ctrl+o to expand)
+ ⏺ Read 2 files, ran 1 shell command (ctrl+o to expand)
 
  ⏺ Edit(src/index.ts)
    ⎿   1 a
@@ -24,6 +24,7 @@
 - shell 命令运行超过 2 秒后实时显示耗时。
 - 每行使用 `⏺ Tool(args)` 标题和状态点（运行中闪烁、成功绿色、失败红色、中断黄色），结果以 `⎿` 开头。
 - 正常结束且耗时至少 1 秒的运行，末尾显示 `✻ Worked for … · done …`，等待对话框的时间不计入。
+- agent 运行时，工作行显示为 `⬥ Working… (12s · ↓ 1.2k tokens · thinking with high effort)`，菱形脉动、文字扫光。长时间思考依次显示 `thinking more`、`thinking some more`、`almost done thinking`，结束后短暂显示 `thought for 8s`。终端变窄时从中断按键提示开始依次省略细节。流式输出中的 token 数为估算值。
 - `ctrl+o` 展开全部；点击摘要行只展开该组。
 - 只改写 pi 自带工具：被其他扩展替换的工具保留其自己的渲染器。
 
@@ -49,12 +50,44 @@ PIUF_GROUP_TOOLS=true
 # 每次运行结束后显示 "Worked for …"。默认：true
 PIUF_TURN_FOOTER=true
 
+# Claude Code 风格的工作行(Spinner)。默认：true
+PIUF_SPINNER=true
+
 # bash 折叠态显示的输出行数。默认：3
 PIUF_BASH_PREVIEW_LINES=3
 
 # 启用调试日志。默认：false
 PIUF_DEBUG=false
 ```
+
+### 颜色
+
+每个元素都可以填 pi 主题 token(`accent`、`success`、`mdHeading` 等)、十六进制颜色(`#4ec9b0`)、`oklch(…)` / `okhsl(…)` 或 0-255 调色板序号。未设置的跟随主题。
+
+```bash
+PIUF_COLOR_SUCCESS=#4ec9b0
+PIUF_COLOR_SPINNER=accent
+PIUF_COLOR_FOOTER=245
+```
+
+| 变量 | 默认 | 元素 |
+| --- | --- | --- |
+| `PIUF_COLOR_SUCCESS` | `success` | 成功状态点 |
+| `PIUF_COLOR_ERROR` | `error` | 失败状态点与错误输出 |
+| `PIUF_COLOR_WARNING` | `warning` | 中断状态点、截断提示 |
+| `PIUF_COLOR_RUNNING` | `dim` | 运行中与排队中的状态点 |
+| `PIUF_COLOR_TITLE` | 无 | 工具名(`Read`、`Bash` 等) |
+| `PIUF_COLOR_LEAD` | `dim` | `⎿` 结果标记 |
+| `PIUF_COLOR_SUMMARY` | `muted` | 已完成分组的摘要 |
+| `PIUF_COLOR_MUTED` | `muted` | 提示、统计、计时、实时输出 |
+| `PIUF_COLOR_OUTPUT` | `toolOutput` | 工具输出 |
+| `PIUF_COLOR_FOOTER` | `muted` | `✻ Worked for …` |
+| `PIUF_COLOR_DIFF_ADDED` | `toolDiffAdded` | diff 新增行 |
+| `PIUF_COLOR_DIFF_REMOVED` | `toolDiffRemoved` | diff 删除行 |
+| `PIUF_COLOR_DIFF_CONTEXT` | `toolDiffContext` | diff 上下文行 |
+| `PIUF_COLOR_SPINNER` | `borderAccent` | Spinner 图标与 `Working…` |
+| `PIUF_COLOR_SPINNER_SHIMMER` | `customMessageLabel` | Spinner 扫光高亮 |
+| `PIUF_COLOR_SPINNER_DETAIL` | `dim` | `(12s · ↓ 1.2k tokens · …)`；思考文字会向 `SPINNER_SHIMMER` 脉动 |
 
 扩展也会读取当前目录 `.env` 中的 `PIUF_*` 变量，真实环境变量优先。
 

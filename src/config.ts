@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-
-export const LOG_PREFIX = "[pi-ui-finetune]";
+import { readColorOverrides } from "./color.js";
+import { LOG_PREFIX } from "./log.js";
 
 const DEFAULT_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 const DEFAULT_BASH_PREVIEW_LINES = 3;
@@ -10,6 +10,8 @@ export interface Config {
 	readonly bashPreviewLines: number;
 	readonly groupTools: boolean;
 	readonly turnFooter: boolean;
+	readonly spinner: boolean;
+	readonly colors: ReturnType<typeof readColorOverrides>;
 	readonly debug: boolean;
 }
 
@@ -76,6 +78,8 @@ export async function loadConfig(): Promise<Config> {
 		),
 		groupTools: readBoolean("PIUF_GROUP_TOOLS", true),
 		turnFooter: readBoolean("PIUF_TURN_FOOTER", true),
+		spinner: readBoolean("PIUF_SPINNER", true),
+		colors: readColorOverrides(),
 		debug: readBoolean("PIUF_DEBUG", false),
 	};
 }
