@@ -1,28 +1,36 @@
 {
 	"name": "pi-ui-finetune",
-	"version": "0.1.0",
-	"description": "Pi extension that suppresses verbose tool output (read/write) to reduce LLM context pollution.",
+	"version": "0.2.0",
+	"description": "Claude Code style tool rows for pi: grouped tool runs, live shell timers and turn duration footers.",
 	"license": "OSL-3.0",
 	"type": "module",
+	"keywords": [
+		"pi-extension",
+		"pi-package",
+		"tui"
+	],
 	"files": [
-		"index.ts",
+		"src",
 		"README.md",
 		"README.zh.md",
 		".env.example"
 	],
+	"scripts": {
+		"check": "tsc"
+	},
 	"pi": {
 		"extensions": [
-			"./index.ts"
+			"./src/index.ts"
 		]
 	},
 	"peerDependencies": {
-		"@mariozechner/pi-ai": "*",
-		"@mariozechner/pi-coding-agent": "*",
-		"@mariozechner/pi-tui": "*"
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*"
 	},
 	"devDependencies": {
-		"@mariozechner/pi-ai": "^0.71.0",
-		"@mariozechner/pi-coding-agent": "^0.71.0",
-		"@mariozechner/pi-tui": "^0.70.6"
+		"@earendil-works/pi-coding-agent": "^1.11.0",
+		"@earendil-works/pi-tui": "^1.11.0",
+		"@types/node": "^24.0.0",
+		"typescript": "^7.1.2"
 	}
 }
