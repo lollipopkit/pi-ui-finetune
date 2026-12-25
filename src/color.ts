@@ -1,17 +1,17 @@
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
-import { type Color, foregroundAnsi, parseColor } from "@earendil-works/pi-tui";
+import { type Color, foregroundAnsi, mixColors, parseColor } from "@earendil-works/pi-tui";
 import { LOG_PREFIX } from "./log.js";
 
 /**
- * Elements this extension paints and their defaults: a pi theme token, or a concrete color for the accent that gives
- * the extension its look (light pink, where Claude Code uses orange).
+ * Elements this extension paints and the pi theme token each one uses by default. Highlights follow the theme's
+ * `accent`, so the extension takes on the look of whatever theme is active.
  */
 export const COLOR_DEFAULTS = {
 	success: "success",
 	error: "error",
 	warning: "warning",
-	running: "dim",
-	title: undefined,
+	running: "accent",
+	title: "toolTitle",
 	lead: "dim",
 	summary: "muted",
 	muted: "muted",
@@ -20,8 +20,9 @@ export const COLOR_DEFAULTS = {
 	diffAdded: "toolDiffAdded",
 	diffRemoved: "toolDiffRemoved",
 	diffContext: "toolDiffContext",
-	spinner: "#f5a9c8",
-	spinnerShimmer: "#ffd9e8",
+	spinner: "accent",
+	// Unset: a lighter shade of the spinner color.
+	spinnerShimmer: undefined,
 	spinnerDetail: "dim",
 } as const satisfies Record<string, string | undefined>;
 
@@ -35,6 +36,7 @@ const TOKEN_RE = /^[A-Za-z][A-Za-z0-9]*$/;
 const INDEX_RE = /^\d{1,3}$/;
 const BARE_HEX_RE = /^[0-9a-f]{6}$/i;
 const FG_RESET = "\x1b[39m";
+const SHIMMER_LIGHTEN = 0.5;
 
 export function envName(role: ColorRole): string {
 	return `PIUF_COLOR_${role.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
@@ -135,6 +137,12 @@ export class Palette {
 		return "token" in resolved ? theme.colors[resolved.token] : resolved.color;
 	}
 
+	private shimmer(theme: Theme): Resolved {
+		const base = this.color(theme, "spinner");
+		const light = theme.colors.text;
+		return base === undefined ? undefined : { color: mixColors(base, light, SHIMMER_LIGHTEN) };
+	}
+
 	private resolve(theme: Theme, role: ColorRole): Resolved {
 		const override = this.overrides[role];
 		if (override !== undefined && !this.badRoles.has(role)) {
@@ -142,6 +150,7 @@ export class Palette {
 			if (isToken(theme, override.token)) return { token: override.token };
 			this.badRoles.add(role);
 		}
+		if (role === "spinnerShimmer") return this.shimmer(theme);
 		const fallback = DEFAULT_SPECS[role];
 		if (fallback === undefined) return undefined;
 		if ("color" in fallback) return fallback;
