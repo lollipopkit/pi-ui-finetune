@@ -2,44 +2,61 @@
 
 [English](./README.md) | 中文
 
-一个 [Pi](https://github.com/badlogic/pi-mono) 扩展，用于精简内置工具结果在 TUI
-折叠态下的显示内容。
+一个 [Pi](https://github.com/earendil-works/pi) 扩展，把内置工具调用画成 Claude Code 的样子。
 
-## 截图
+```text
+ ⏺ Reading 2 files, running 1 shell command · 3s… (ctrl+o to expand)
+   ⎿  $ npm test (3s · 12 lines)
 
-![效果](./docs/media/effect.png)
+   Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+ ⏺ Edit(src/index.ts)
+   ⎿   1 a
+      -2 b
+      +2 B
+
+ Done.
+
+ ✻ Worked for 1m 12s · done 3:41 PM
+```
+
+- 连续的 `read`、`grep`、`find`、`ls`、`bash` 调用合并成一行摘要。运行中在 `⎿` 下显示最新的路径、模式或命令；文本、思考或其他工具会开启新组。有调用失败时追加 `(1 failed)`。恢复会话时同样会重建分组。
+- shell 命令运行超过 2 秒后实时显示耗时。
+- 每行使用 `⏺ Tool(args)` 标题和状态点（运行中闪烁、成功绿色、失败红色、中断黄色），结果以 `⎿` 开头。
+- 正常结束且耗时至少 1 秒的运行，末尾显示 `✻ Worked for … · done …`，等待对话框的时间不计入。
+- `ctrl+o` 展开全部；点击摘要行只展开该组。
+- 只改写 pi 自带工具：被其他扩展替换的工具保留其自己的渲染器。
 
 ## 安装
 
 ```bash
 pi install npm:pi-ui-finetune
-# 然后启动 pi
-pi
 ```
 
-或者将 `index.ts` 复制到 `~/.pi/agent/extensions/` 自动发现。
+需要 pi 1.11 及以上。
 
 ## 配置
 
 所有设置均可选。
 
 ```bash
-# 需要精简折叠态显示的工具。
-# 默认：所有内置工具：read,bash,edit,write,grep,find,ls
+# 需要改写的内置工具。默认：read,bash,edit,write,grep,find,ls
 PIUF_SUPPRESSED_TOOLS=read,bash,edit,write,grep,find,ls
 
-# 按 Pi 默认折叠预览会显示的输出行数计算提示数量。
-# 提示中的 earlier lines = 总输出行数 - 此值。默认：5
-PIUF_COLLAPSED_VISIBLE_LINES=5
+# 将连续的读取/搜索/列目录/shell 调用合并为一行。默认：true
+PIUF_GROUP_TOOLS=true
 
-# bash 折叠态提示前显示的输出行数。默认：3
+# 每次运行结束后显示 "Worked for …"。默认：true
+PIUF_TURN_FOOTER=true
+
+# bash 折叠态显示的输出行数。默认：3
 PIUF_BASH_PREVIEW_LINES=3
 
-# 启用调试日志（默认：false）
+# 启用调试日志。默认：false
 PIUF_DEBUG=false
 ```
 
-扩展也会读取当前目录下的 `.env` 文件。真实环境变量优先级高于 `.env`。
+扩展也会读取当前目录 `.env` 中的 `PIUF_*` 变量，真实环境变量优先。
 
 ## 更多插件
 
