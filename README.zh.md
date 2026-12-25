@@ -53,6 +53,10 @@ PIUF_TURN_FOOTER=true
 # Claude Code 风格的工作行(Spinner)。默认：true
 PIUF_SPINNER=true
 
+# 主题高亮色(#RRGGBB、oklch(...)、okhsl(...)、0-255，或填 none 保持 pi 原主题)。
+# 默认：深色主题 #ec4899，浅色主题 #be185d
+# PIUF_THEME_COLOR=#ec4899
+
 # bash 折叠态显示的输出行数。默认：3
 PIUF_BASH_PREVIEW_LINES=3
 
@@ -62,16 +66,20 @@ PIUF_DEBUG=false
 
 ### 颜色
 
-每个元素都可以填 pi 主题 token(`accent`、`success`、`mdHeading` 等)、十六进制颜色(`#4ec9b0`)、`oklch(…)` / `okhsl(…)` 或 0-255 调色板序号。默认全部跟随主题，高亮使用主题的 `accent`。在 pi 继承的环境中设置即可，例如 fish：
+默认会把当前 pi 主题的全部高亮色统一成粉色（深色主题 `#ec4899`，浅色主题 `#be185d`），覆盖 markdown 行内代码、列表项、标题、链接、工具标题、边框、用户消息底色和 Spinner。设置 `PIUF_THEME_COLOR` 可一键替换整套高亮色，设为 `none` 则保持 pi 原主题不变：
 
 ```fish
-set -Ux PIUF_COLOR_SPINNER '#f5a9c8'
-set -Ux PIUF_COLOR_TITLE accent
+# 全部高亮改成浅蓝色
+set -Ux PIUF_THEME_COLOR '#89cff0'
+
+# 或关闭，沿用 pi 原主题(同时保留终端明暗自动切换和 /export 主题读取)
+set -Ux PIUF_THEME_COLOR none
 ```
+
+也可以用 `PIUF_COLOR_*` 单独覆盖某个元素，支持 pi 主题 token（`accent`、`success`、`mdHeading` 等）、十六进制颜色（`#4ec9b0`）、`oklch(…)` / `okhsl(…)` 或 0-255 调色板序号：
 
 ```bash
 PIUF_COLOR_SUCCESS=#4ec9b0
-PIUF_COLOR_SPINNER=#f5a9c8
 PIUF_COLOR_FOOTER=245
 ```
 

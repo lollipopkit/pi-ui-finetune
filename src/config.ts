@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { readColorOverrides } from "./color.js";
+import { readColorOverrides, readThemeColor, type ThemeColorSetting } from "./color.js";
 import { LOG_PREFIX } from "./log.js";
 
 const DEFAULT_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
@@ -11,6 +11,7 @@ export interface Config {
 	readonly groupTools: boolean;
 	readonly turnFooter: boolean;
 	readonly spinner: boolean;
+	readonly themeColor: ThemeColorSetting;
 	readonly colors: ReturnType<typeof readColorOverrides>;
 	readonly debug: boolean;
 }
@@ -79,6 +80,7 @@ export async function loadConfig(): Promise<Config> {
 		groupTools: readBoolean("PIUF_GROUP_TOOLS", true),
 		turnFooter: readBoolean("PIUF_TURN_FOOTER", true),
 		spinner: readBoolean("PIUF_SPINNER", true),
+		themeColor: readThemeColor(),
 		colors: readColorOverrides(),
 		debug: readBoolean("PIUF_DEBUG", false),
 	};

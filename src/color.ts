@@ -4,7 +4,7 @@ import { LOG_PREFIX } from "./log.js";
 
 /**
  * Elements this extension paints and the pi theme token each one uses by default. Highlights follow the theme's
- * `accent`, so the extension takes on the look of whatever theme is active.
+ * `accent`, which `theme.ts` tints to the configured theme color (light pink by default).
  */
 export const COLOR_DEFAULTS = {
 	success: "success",
@@ -29,12 +29,19 @@ export const COLOR_DEFAULTS = {
 export type ColorRole = keyof typeof COLOR_DEFAULTS;
 export type Paint = (role: ColorRole, text: string) => string;
 
-/** A theme token name, or a concrete color (`#RRGGBB`, `oklch(…)`, or a 0-255 palette index). */
+/** Primary highlight tint applied to pi's active theme. */
+export type ThemeColorSetting =
+	| { readonly kind: "default" }
+	| { readonly kind: "off" }
+	| { readonly kind: "custom"; readonly color: Color };
+
+/** A theme token name, or a concrete color (`#RRGGBB`, `oklch(…)`, `okhsl(…)`, or a 0-255 palette index). */
 type ColorSpec = { readonly token: string } | { readonly color: Color };
 
 const TOKEN_RE = /^[A-Za-z][A-Za-z0-9]*$/;
 const INDEX_RE = /^\d{1,3}$/;
 const BARE_HEX_RE = /^[0-9a-f]{6}$/i;
+const DISABLED_VALUES = new Set(["none", "off", "false"]);
 const FG_RESET = "\x1b[39m";
 const SHIMMER_LIGHTEN = 0.5;
 
@@ -42,19 +49,44 @@ export function envName(role: ColorRole): string {
 	return `PIUF_COLOR_${role.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
 }
 
-function parseSpec(raw: string): ColorSpec | undefined {
+export function parseConcreteColor(raw: string): Color | undefined {
 	const value = raw.trim();
 	if (INDEX_RE.test(value)) {
 		const index = Number(value);
-		return index <= 255 ? { color: parseColor(index) } : undefined;
+		return index <= 255 ? parseColor(index) : undefined;
 	}
-	if (BARE_HEX_RE.test(value)) return undefined;
-	if (TOKEN_RE.test(value)) return { token: value };
+	if (BARE_HEX_RE.test(value) || TOKEN_RE.test(value)) return undefined;
 	try {
-		return { color: parseColor(value) };
+		return parseColor(value);
 	} catch {
 		return undefined;
 	}
+}
+
+function parseSpec(raw: string): ColorSpec | undefined {
+	const color = parseConcreteColor(raw);
+	if (color !== undefined) return { color };
+	const value = raw.trim();
+	if (BARE_HEX_RE.test(value)) return undefined;
+	if (TOKEN_RE.test(value)) return { token: value };
+	return undefined;
+}
+
+function bareHexHint(raw: string): string {
+	const trimmed = raw.trim();
+	return BARE_HEX_RE.test(trimmed) ? ` (did you mean #${trimmed}?)` : "";
+}
+
+export function readThemeColor(): ThemeColorSetting {
+	const raw = process.env.PIUF_THEME_COLOR;
+	if (!raw || raw.trim() === "") return { kind: "default" };
+	if (DISABLED_VALUES.has(raw.trim().toLowerCase())) return { kind: "off" };
+	const color = parseConcreteColor(raw);
+	if (color !== undefined) return { kind: "custom", color };
+	console.warn(
+		`${LOG_PREFIX} Invalid PIUF_THEME_COLOR=${raw}${bareHexHint(raw)}; using default pink.`,
+	);
+	return { kind: "default" };
 }
 
 export function readColorOverrides(): Partial<Record<ColorRole, ColorSpec>> {
@@ -65,10 +97,10 @@ export function readColorOverrides(): Partial<Record<ColorRole, ColorSpec>> {
 		if (!raw) continue;
 		const spec = parseSpec(raw);
 		if (spec === undefined) {
-			const hint = BARE_HEX_RE.test(raw.trim()) ? ` (did you mean #${raw.trim()}?)` : "";
-			console.warn(`${LOG_PREFIX} Invalid ${name}=${raw}${hint}; using the default.`);
+			console.warn(`${LOG_PREFIX} Invalid ${name}=${raw}${bareHexHint(raw)}; using the default.`);
+		} else {
+			overrides[role] = spec;
 		}
-		else overrides[role] = spec;
 	}
 	return overrides;
 }

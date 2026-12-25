@@ -62,6 +62,10 @@ PIUF_TURN_FOOTER=true
 # Claude Code style working row. Default: true
 PIUF_SPINNER=true
 
+# Primary theme highlight color (#RRGGBB, oklch(...), okhsl(...), 0-255, or "none" to keep pi's theme).
+# Default: #ec4899 on dark themes, #be185d on light themes
+# PIUF_THEME_COLOR=#ec4899
+
 # Bash output lines shown while collapsed. Default: 3
 PIUF_BASH_PREVIEW_LINES=3
 
@@ -71,18 +75,25 @@ PIUF_DEBUG=false
 
 ### Colors
 
-Every element takes a pi theme token (`accent`, `success`, `mdHeading`, …), a hex color
-(`#4ec9b0`), an `oklch(…)` / `okhsl(…)` color or a 0-255 palette index. Defaults follow the theme:
-highlights use its `accent`. Set them where pi inherits its environment, e.g. in fish:
+By default, pi's active theme is tinted with pink (`#ec4899` on dark themes, `#be185d` on
+light themes) across all UI highlights: markdown inline code, list bullets, headings, links, tool
+titles, borders, user message tint, and the spinner. Set `PIUF_THEME_COLOR` to change the whole
+accent at once, or set it to `none` to leave pi's theme untouched:
 
 ```fish
-set -Ux PIUF_COLOR_SPINNER '#f5a9c8'
-set -Ux PIUF_COLOR_TITLE accent
+# Use light blue for all highlights
+set -Ux PIUF_THEME_COLOR '#89cff0'
+
+# Or keep pi's own theme colors (also preserves terminal auto-sync and /export theme lookup)
+set -Ux PIUF_THEME_COLOR none
 ```
+
+Individual elements can also be overridden with `PIUF_COLOR_*`, accepting a pi theme token
+(`accent`, `success`, `mdHeading`, …), a hex color (`#4ec9b0`), an `oklch(…)` / `okhsl(…)` color,
+or a 0-255 palette index:
 
 ```bash
 PIUF_COLOR_SUCCESS=#4ec9b0
-PIUF_COLOR_SPINNER=#f5a9c8
 PIUF_COLOR_FOOTER=245
 ```
 

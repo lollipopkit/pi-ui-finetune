@@ -4,6 +4,7 @@ import { loadConfig } from "./config.js";
 import { ToolGroups } from "./groups.js";
 import { LOG_PREFIX } from "./log.js";
 import { registerSpinner } from "./spinner.js";
+import { registerTheme } from "./theme.js";
 import { createRenderers } from "./tools.js";
 import { registerTurnFooter } from "./turn-footer.js";
 
@@ -13,6 +14,7 @@ export default async function piUiFinetune(pi: ExtensionAPI): Promise<void> {
 		console.warn(`${LOG_PREFIX} Config:`, { ...config, tools: [...config.tools] });
 	}
 	const palette = new Palette(config.colors);
+	registerTheme(pi, config.themeColor);
 	pi.on("session_start", (_event, ctx) => {
 		if (!ctx.hasUI) return;
 		const problems = palette.validate(ctx.ui.theme);
