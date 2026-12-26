@@ -37,22 +37,22 @@ import {
 
 export const RENDERED_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 
-const EXPANDED_LINES = 2000;
+export const EXPANDED_LINES = 2000;
 const LIVE_TAIL_LINES = 5;
 const ERROR_PREVIEW_LINES = 3;
 const DIFF_PREVIEW_LINES = 20;
-const MAX_TITLE_CHARS = 300;
+export const MAX_TITLE_CHARS = 300;
 const DIFF_LINE_END_RE = /\x1b\[(?:22;)?39m$/;
 const EMPTY_RESULT_RE = /^(no matches found|no files found|\(empty directory\))/i;
 
-type Context = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
+export type Context = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
 
-interface ResultLike {
+export interface ResultLike {
 	readonly content: ReadonlyArray<{ type: string; text?: string }>;
 	readonly details?: unknown;
 }
 
-interface RowView {
+export interface RowView {
 	readonly toolName: string;
 	readonly theme: Theme;
 	readonly paint: Paint;
@@ -60,14 +60,14 @@ interface RowView {
 	readonly expanded: boolean;
 }
 
-function dotState(ctx: Context, status: ToolStatus | undefined): DotState {
+export function dotState(ctx: Context, status: ToolStatus | undefined): DotState {
 	if (ctx.isError || status === "error") return "error";
 	if (status === "interrupted" && ctx.isPartial) return "unknown";
 	if (!ctx.isPartial) return "success";
 	return ctx.executionStarted ? "busy" : "idle";
 }
 
-function expandHint(ctx: Context): string {
+export function expandHint(ctx: Context): string {
 	return `${ctx.keyText("app.tools.expand")} to expand`;
 }
 
@@ -82,7 +82,7 @@ function moreLines(paint: Paint, ctx: Context, count: number): string {
  * First `limit` lines, then a `… +N lines` hint. Expanded output keeps the last lines up to a cap, where tools put
  * exit codes and truncation notices.
  */
-function preview(
+export function preview(
 	view: RowView,
 	lines: readonly string[],
 	limit: number,
@@ -167,7 +167,7 @@ function title(view: RowView, args: unknown, groups: ToolGroups): string {
 	}
 }
 
-function errorBody(view: RowView, text: string): string[] {
+export function errorBody(view: RowView, text: string): string[] {
 	const lines = outputLines(text);
 	if (lines.length === 0) return [view.paint("error", "Error")];
 	return preview(view, lines, ERROR_PREVIEW_LINES, (line) =>

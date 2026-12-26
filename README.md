@@ -37,8 +37,11 @@ calls the way Claude Code does.
   with a shimmering verb and no leading spinner glyph. Long thinking reads `thinking more`, `thinking some more`, then
   `almost done thinking`, and `thought for 8s` shows briefly once it ends. Details drop off as the terminal narrows, the interrupt key first. Token counts are estimated while a reply streams.
 - `ctrl+o` expands everything; clicking a summary row expands that group.
-- Only pi's own tools are restyled: a tool replaced by another extension keeps
-  its renderer.
+- Built-in tools replaced by another extension keep their own renderers.
+  When [pi-subagents](https://github.com/nicobailon/pi-subagents) is installed,
+  its tool rows (`subagent`, `subagent_wait`, `subagent_agents`, etc.) are also
+  styled as compact Claude Code rows (`⏺ Agent(...)`, `⏺ Wait(...)`, `⏺ Agents`)
+  with `ctrl+o` expanding full details.
 
 ## Installation
 
@@ -58,6 +61,9 @@ PIUF_SUPPRESSED_TOOLS=read,bash,edit,write,grep,find,ls
 
 # Collapse consecutive read/search/list/shell calls into one row. Default: true
 PIUF_GROUP_TOOLS=true
+
+# Restyle pi-subagents tool rows in Claude Code style. Default: true
+PIUF_SUBAGENTS=true
 
 # Show "Worked for …" after each finished run. Default: true
 PIUF_TURN_FOOTER=true

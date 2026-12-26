@@ -96,6 +96,8 @@ function failedMessage(stopReason: string): boolean {
 
 export class ToolGroups {
 	private readonly index = new Map<string, ToolGroup>();
+	/** Terminal/interrupted status of ungrouped calls restored from history or settled in earlier runs. */
+	private readonly statuses = new Map<string, ToolStatus>();
 	private readonly rows = new Map<string, () => void>();
 	private readonly expandedSeen = new Map<string, boolean>();
 	/** Rows still in their construction turn (`new ToolExecutionComponent` followed synchronously by `setExpanded`). */
@@ -127,6 +129,7 @@ export class ToolGroups {
 		pi.on("session_compact", (_event, ctx) => {
 			this.stopTicker();
 			this.index.clear();
+			this.statuses.clear();
 			this.rows.clear();
 			this.expandedSeen.clear();
 			this.initializing.clear();
@@ -279,16 +282,21 @@ export class ToolGroups {
 			this.records.get(toolCallId)?.status ??
 			this.index
 				.get(toolCallId)
-				?.members.find((member) => member.toolCallId === toolCallId)?.status
+				?.members.find((member) => member.toolCallId === toolCallId)?.status ??
+			this.statuses.get(toolCallId)
 		);
+	}
+
+	/** Running time of a pending tool call once it passes the onset threshold. */
+	callElapsed(toolCallId: string): number | undefined {
+		const record = this.records.get(toolCallId);
+		return record?.status === "pending" ? shownElapsed(record.startedAt) : undefined;
 	}
 
 	/** Running time of a shell call once it passes the onset threshold. */
 	shellElapsed(toolCallId: string): number | undefined {
 		const record = this.records.get(toolCallId);
-		return record?.status === "pending" && record.glance?.kind === "shell"
-			? shownElapsed(record.startedAt)
-			: undefined;
+		return record?.glance?.kind === "shell" ? this.callElapsed(toolCallId) : undefined;
 	}
 
 	/** Time since the oldest running call of a live group started. */
@@ -357,6 +365,7 @@ export class ToolGroups {
 	private reset(): void {
 		this.stopTicker();
 		this.index.clear();
+		this.statuses.clear();
 		this.rows.clear();
 		this.expandedSeen.clear();
 		this.initializing.clear();
@@ -366,6 +375,16 @@ export class ToolGroups {
 		this.agentDepth = 0;
 	}
 
+	private recordStatus(toolCallId: string, status: ToolStatus): void {
+		this.statuses.delete(toolCallId);
+		this.statuses.set(toolCallId, status);
+		while (this.statuses.size > MAX_INDEXED_CALLS) {
+			const oldest = this.statuses.keys().next().value;
+			if (oldest === undefined) break;
+			this.statuses.delete(oldest);
+		}
+	}
+
 	private indexHistory(ctx: ExtensionContext): void {
 		const entries: RunEntry[] = [];
 		const records = new Map<string, ToolRecord>();
@@ -373,6 +392,11 @@ export class ToolGroups {
 			this.collectEntry(entry, entries, records, ctx.cwd);
 		}
 		for (const group of buildGroups(entries)) this.indexGroup(group);
+		for (const entry of entries) {
+			if (entry !== BREAK && entry.glance === undefined) {
+				this.recordStatus(entry.toolCallId, entry.status);
+			}
+		}
 	}
 
 	private collectEntry(
@@ -433,6 +457,9 @@ export class ToolGroups {
 
 	private startRun(): void {
 		this.settleRun();
+		for (const record of this.records.values()) {
+			if (record.glance === undefined) this.recordStatus(record.toolCallId, record.status);
+		}
 		this.records.clear();
 		this.run = [];
 		this.liveGroups = [];
@@ -450,6 +477,12 @@ export class ToolGroups {
 				}
 			}
 			if (changed) this.invalidateGroup(group);
+		}
+		for (const record of this.records.values()) {
+			if (record.status === "pending") {
+				record.status = "interrupted";
+				this.rows.get(record.toolCallId)?.();
+			}
 		}
 		this.stopTicker();
 	}

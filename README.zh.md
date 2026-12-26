@@ -26,7 +26,7 @@
 - 正常结束且耗时至少 1 秒的运行，末尾显示 `✻ Worked for … · done …`，等待对话框的时间不计入。
 - agent 运行时，工作行显示为 `Working… (12s · ↓ 1.2k tokens · thinking with high effort)`，仅保留文字扫光、不显示前置图标。长时间思考依次显示 `thinking more`、`thinking some more`、`almost done thinking`，结束后短暂显示 `thought for 8s`。终端变窄时从中断按键提示开始依次省略细节。流式输出中的 token 数为估算值。
 - `ctrl+o` 展开全部；点击摘要行只展开该组。
-- 只改写 pi 自带工具：被其他扩展替换的工具保留其自己的渲染器。
+- 被其他扩展替换的内置工具保留其自己的渲染器；安装 [pi-subagents](https://github.com/nicobailon/pi-subagents) 时，其工具行（`subagent`、`subagent_wait`、`subagent_agents` 等）也会统一样式为简洁的 Claude Code 风格行（`⏺ Agent(...)`、`⏺ Wait(...)`、`⏺ Agents`），`ctrl+o` 展开完整详情。
 
 ## 安装
 
@@ -46,6 +46,9 @@ PIUF_SUPPRESSED_TOOLS=read,bash,edit,write,grep,find,ls
 
 # 将连续的读取/搜索/列目录/shell 调用合并为一行。默认：true
 PIUF_GROUP_TOOLS=true
+
+# 将 pi-subagents 工具行统一为 Claude Code 风格。默认：true
+PIUF_SUBAGENTS=true
 
 # 每次运行结束后显示 "Worked for …"。默认：true
 PIUF_TURN_FOOTER=true

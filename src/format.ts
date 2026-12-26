@@ -21,6 +21,13 @@ export function formatDuration(ms: number): string {
 	return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
 }
 
+export function formatTokens(count: number): string {
+	const safe = Number.isFinite(count) ? Math.max(0, count) : 0;
+	if (safe < 1000) return String(Math.round(safe));
+	if (safe < 10_000) return `${(safe / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+	return `${Math.round(safe / 1000)}k`;
+}
+
 export function pluralize(
 	count: number,
 	singular: string,

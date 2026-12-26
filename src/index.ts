@@ -4,6 +4,7 @@ import { loadConfig } from "./config.js";
 import { ToolGroups } from "./groups.js";
 import { LOG_PREFIX } from "./log.js";
 import { registerSpinner } from "./spinner.js";
+import { createSubagentRenderer, isPiSubagentsTool } from "./subagents.js";
 import { registerTheme } from "./theme.js";
 import { createRenderers } from "./tools.js";
 import { registerTurnFooter } from "./turn-footer.js";
@@ -34,7 +35,11 @@ export default async function piUiFinetune(pi: ExtensionAPI): Promise<void> {
 	const renderers = createRenderers(groups, config, palette);
 	pi.registerToolRenderer((toolName, next) => {
 		const renderer = renderers.get(toolName);
-		return renderer !== undefined && isBuiltin(toolName) ? renderer : next();
+		if (renderer !== undefined && isBuiltin(toolName)) return renderer;
+		if (config.subagents && isPiSubagentsTool(pi, toolName)) {
+			return createSubagentRenderer(toolName, next(), groups, palette);
+		}
+		return next();
 	});
 
 	registerTurnFooter(pi, config.turnFooter, palette);

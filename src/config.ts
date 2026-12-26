@@ -9,6 +9,7 @@ export interface Config {
 	readonly tools: ReadonlySet<string>;
 	readonly bashPreviewLines: number;
 	readonly groupTools: boolean;
+	readonly subagents: boolean;
 	readonly turnFooter: boolean;
 	readonly spinner: boolean;
 	readonly themeColor: ThemeColorSetting;
@@ -78,6 +79,7 @@ export async function loadConfig(): Promise<Config> {
 			DEFAULT_BASH_PREVIEW_LINES,
 		),
 		groupTools: readBoolean("PIUF_GROUP_TOOLS", true),
+		subagents: readBoolean("PIUF_SUBAGENTS", true),
 		turnFooter: readBoolean("PIUF_TURN_FOOTER", true),
 		spinner: readBoolean("PIUF_SPINNER", true),
 		themeColor: readThemeColor(),

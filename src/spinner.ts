@@ -1,7 +1,7 @@
 import { type ExtensionAPI, type ExtensionContext, keyText, type Theme } from "@earendil-works/pi-coding-agent";
 import { foregroundAnsi, mixColors, visibleWidth } from "@earendil-works/pi-tui";
 import type { Palette } from "./color.js";
-import { formatDuration, pluralize } from "./format.js";
+import { formatDuration, formatTokens, pluralize } from "./format.js";
 
 const TICK_MS = 100;
 const GLIMMER_STEP_MS = 200;
@@ -20,12 +20,6 @@ type Thinking =
 	| { readonly kind: "idle" }
 	| { readonly kind: "active"; readonly startedAt: number }
 	| { readonly kind: "settled"; readonly durationMs: number; readonly until: number };
-
-function formatTokens(count: number): string {
-	if (count < 1000) return String(count);
-	if (count < 10_000) return `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-	return `${Math.round(count / 1000)}k`;
-}
 
 /** Output tokens of a streaming message: providers often report usage only at the end, so estimate from content. */
 function streamedTokens(message: {

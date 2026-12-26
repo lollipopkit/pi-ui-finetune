@@ -1,4 +1,10 @@
-import { type Component, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import {
+	type Component,
+	stripTerminalSequences,
+	truncateToWidth,
+	visibleWidth,
+	wrapTextWithAnsi,
+} from "@earendil-works/pi-tui";
 import type { Paint } from "./color.js";
 
 export const STATUS_DOT = process.platform === "darwin" ? "⏺" : "●";
@@ -36,6 +42,63 @@ export class Rows implements Component {
 
 	invalidate(): void {
 		this.cache = undefined;
+	}
+}
+
+/** Wraps a delegated Component under `⎿` with pi's outputPad, safely re-wrapping any over-wide lines. */
+export class IndentedComponent implements Component {
+	private cache: { width: number; lines: string[] } | undefined;
+
+	constructor(
+		readonly inner: Component,
+		private readonly paint: Paint,
+		private readonly pad: number,
+		private readonly fallback?: () => string[],
+	) {}
+
+	render(width: number): string[] {
+		if (width <= 0) return [];
+		if (this.cache?.width === width) return this.cache.lines;
+		const pad = width > this.pad * 2 + 8 ? this.pad : 0;
+		const outer = width - pad * 2;
+		const leadCols = outer > RESULT_INDENT.length + 1 ? RESULT_INDENT.length : 0;
+		const innerWidth = Math.max(1, outer - leadCols);
+		let raw: readonly string[];
+		try {
+			raw = this.inner.render(innerWidth);
+		} catch {
+			raw = [];
+		}
+		const lines = raw.flatMap((line) => line.replaceAll("\r\n", "\n").replaceAll("\r", "\n").split("\n"));
+		while (lines.length > 0 && stripTerminalSequences(lines.at(-1) ?? "").trim() === "") lines.pop();
+		while (lines.length > 0 && stripTerminalSequences(lines[0] ?? "").trim() === "") lines.shift();
+		const margin = " ".repeat(pad);
+		if (lines.length === 0) {
+			const body = this.fallback?.() ?? [];
+			const out =
+				body.length === 0
+					? []
+					: resultRows(this.paint, body, outer).map((line) =>
+							truncateToWidth(`${margin}${line}`, width, ""),
+						);
+			this.cache = { width, lines: out };
+			return out;
+		}
+		const wrapped = lines.flatMap((line) =>
+			line === "" ? [""] : visibleWidth(line) <= innerWidth ? [line] : wrapTextWithAnsi(line, innerWidth),
+		);
+		const lead = leadCols > 0 ? this.paint("lead", RESULT_LEAD) : "";
+		const cont = leadCols > 0 ? RESULT_INDENT : "";
+		const out = wrapped.map((line, index) =>
+			truncateToWidth(`${margin}${index === 0 ? lead : cont}${line}`, width, ""),
+		);
+		this.cache = { width, lines: out };
+		return out;
+	}
+
+	invalidate(): void {
+		this.cache = undefined;
+		this.inner.invalidate();
 	}
 }
 

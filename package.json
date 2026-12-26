@@ -1,6 +1,6 @@
 {
 	"name": "pi-ui-finetune",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"description": "Claude Code style tool rows for pi: grouped tool runs, live shell timers and turn duration footers.",
 	"license": "OSL-3.0",
 	"type": "module",
