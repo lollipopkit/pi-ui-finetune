@@ -3,8 +3,6 @@ import { foregroundAnsi, mixColors, visibleWidth } from "@earendil-works/pi-tui"
 import type { Palette } from "./color.js";
 import { formatDuration, pluralize } from "./format.js";
 
-const FRAMES = ["⬩", "⬦", "⬥", "⬨", "⬧", "⬨", "⬥", "⬦", "⬩"];
-const FRAME_MS = 120;
 const TICK_MS = 100;
 const GLIMMER_STEP_MS = 200;
 const GLIMMER_PAUSE_MS = 500;
@@ -13,8 +11,8 @@ const VERB = "Working…";
 const GLOW_DELAY_MS = 3000;
 const GLOW_PERIOD_MS = 2000;
 const SETTLED_VISIBLE_MS = 2000;
-// Indicator glyph, gaps and loader padding, plus slack for narrower embedded editors.
-const BYLINE_MARGIN = 12;
+// Loader padding, plus slack for narrower embedded editors.
+const BYLINE_MARGIN = 10;
 const CHARS_PER_TOKEN = 4;
 const FG_RESET = "\x1b[39m";
 
@@ -60,7 +58,7 @@ function glimmerColumn(elapsedMs: number, width: number): number {
 }
 
 /**
- * Claude Code style working row: a pulsing diamond and a shimmering `Working…`, followed by
+ * Claude Code style working row: a shimmering `Working…`, followed by
  * `(12s · ↓ 1.2k tokens · thinking with high effort)`. Details drop off as the terminal narrows.
  */
 export function registerSpinner(pi: ExtensionAPI, palette: Palette): void {
@@ -70,7 +68,6 @@ export function registerSpinner(pi: ExtensionAPI, palette: Palette): void {
 	let thinking: Thinking = { kind: "idle" };
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let shown: string | undefined;
-	let frames: string | undefined;
 
 	const verbLine = (theme: Theme, elapsedMs: number): string => {
 		const center = glimmerColumn(elapsedMs, visibleWidth(VERB));
@@ -126,19 +123,8 @@ export function registerSpinner(pi: ExtensionAPI, palette: Palette): void {
 		return `${verbLine(theme, elapsedMs)}${byline}`;
 	};
 
-	// Setting the indicator restarts its animation, so only do it when the colors changed.
-	const showFrames = (ctx: ExtensionContext) => {
-		const theme = ctx.ui.theme;
-		const next = FRAMES.map((glyph) => palette.fg(theme, "spinner", glyph));
-		const key = next.join("\n");
-		if (key === frames) return;
-		frames = key;
-		ctx.ui.setWorkingIndicator({ frames: next, intervalMs: FRAME_MS });
-	};
-
 	const repaint = (ctx: ExtensionContext) => {
 		try {
-			showFrames(ctx);
 			const next = line(ctx.ui.theme);
 			if (next === shown) return;
 			shown = next;
@@ -162,8 +148,7 @@ export function registerSpinner(pi: ExtensionAPI, palette: Palette): void {
 
 	pi.on("session_start", (_event, ctx) => {
 		stop();
-		frames = undefined;
-		if (ctx.mode === "tui") showFrames(ctx);
+		if (ctx.mode === "tui") ctx.ui.setWorkingIndicator({ frames: [] });
 	});
 	pi.on("session_shutdown", () => stop());
 

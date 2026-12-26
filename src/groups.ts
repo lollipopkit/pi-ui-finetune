@@ -50,11 +50,13 @@ type RunEntry = ToolRecord | typeof BREAK;
 interface ContentBlock {
 	type: string;
 	text?: string;
-	thinking?: string;
-	redacted?: boolean;
 	id?: string;
 	name?: string;
 	arguments?: unknown;
+}
+
+function leaderId(group: ToolGroup): string | undefined {
+	return group.members.at(-1)?.toolCallId;
 }
 
 function buildGroups(entries: readonly RunEntry[]): ToolGroup[] {
@@ -83,12 +85,9 @@ function shownElapsed(startedAt: number | undefined): number | undefined {
 	return elapsed >= ELAPSED_ONSET_MS ? elapsed : undefined;
 }
 
-/** Visible assistant content that separates tool runs in the transcript. */
+/** Visible assistant text that separates tool runs in the transcript. */
 function breaksGroup(block: ContentBlock): boolean {
-	if (block.type === "text") return (block.text ?? "").trim() !== "";
-	if (block.type === "thinking")
-		return block.redacted === true || (block.thinking ?? "").trim() !== "";
-	return false;
+	return block.type === "text" && (block.text ?? "").trim() !== "";
 }
 
 function failedMessage(stopReason: string): boolean {
@@ -98,6 +97,9 @@ function failedMessage(stopReason: string): boolean {
 export class ToolGroups {
 	private readonly index = new Map<string, ToolGroup>();
 	private readonly rows = new Map<string, () => void>();
+	private readonly expandedSeen = new Map<string, boolean>();
+	/** Rows still in their construction turn (`new ToolExecutionComponent` followed synchronously by `setExpanded`). */
+	private readonly initializing = new Set<string>();
 	private readonly records = new Map<string, ToolRecord>();
 	private run: RunEntry[] = [];
 	private liveGroups: ToolGroup[] = [];
@@ -114,20 +116,24 @@ export class ToolGroups {
 		pi.on("session_start", (_event, ctx) => {
 			this.reset();
 			this.animate = ctx.mode === "tui";
+			if (this.enabled && ctx.mode === "tui") ctx.ui.setHiddenThinkingLabel("");
 			this.indexHistory(ctx);
 		});
 		pi.on("session_tree", (_event, ctx) => {
 			this.reset();
 			this.indexHistory(ctx);
 		});
-		// Compaction redraws the transcript from the kept entries, which can split restored groups.
+		// Compaction clears and rebuilds the transcript from the kept entries, appending a compaction summary below.
 		pi.on("session_compact", (_event, ctx) => {
+			this.stopTicker();
 			this.index.clear();
+			this.rows.clear();
+			this.expandedSeen.clear();
+			this.initializing.clear();
+			this.records.clear();
+			this.run = [];
+			this.liveGroups = [];
 			this.indexHistory(ctx);
-			for (const group of this.liveGroups) this.indexGroup(group);
-			queueMicrotask(() => {
-				for (const invalidate of this.rows.values()) invalidate();
-			});
 		});
 		pi.on("session_shutdown", () => {
 			this.reset();
@@ -235,21 +241,35 @@ export class ToolGroups {
 	}
 
 	/**
-	 * Group membership of a row. The leader's expanded flag drives the whole group, so expanding the summary row
-	 * reveals every member.
+	 * Group membership of a row. The trailing member renders the collapsed summary row and drives the whole group's
+	 * expansion, so clicking it or toggling global expansion reveals every member.
 	 */
 	membership(toolCallId: string, ownExpanded: boolean): Membership | undefined {
 		if (!this.enabled) return undefined;
 		const group = this.index.get(toolCallId);
 		if (group === undefined) return undefined;
-		const leader = group.members[0]?.toolCallId === toolCallId;
-		if (leader && group.expanded !== ownExpanded) {
-			group.expanded = ownExpanded;
-			queueMicrotask(() => {
-				for (const member of group.members.slice(1)) {
-					this.rows.get(member.toolCallId)?.();
-				}
-			});
+		const leader = leaderId(group) === toolCallId;
+		const previous = this.expandedSeen.get(toolCallId);
+		this.expandedSeen.set(toolCallId, ownExpanded);
+		if (previous === undefined) {
+			this.initializing.add(toolCallId);
+			queueMicrotask(() => this.initializing.delete(toolCallId));
+		}
+		if (leader) {
+			const toggled = previous !== undefined && previous !== ownExpanded;
+			const freshGroup = group.members.every((member) => this.initializing.has(member.toolCallId));
+			const initSync = this.initializing.has(toolCallId) && !freshGroup && ownExpanded;
+			const initExpanded = previous === undefined && ownExpanded && !group.expanded;
+			if ((toggled && !initSync && group.expanded !== ownExpanded) || initExpanded) {
+				group.expanded = ownExpanded;
+				queueMicrotask(() => {
+					for (const member of group.members) {
+						if (member.toolCallId !== toolCallId) {
+							this.rows.get(member.toolCallId)?.();
+						}
+					}
+				});
+			}
 		}
 		return { group, leader };
 	}
@@ -338,6 +358,8 @@ export class ToolGroups {
 		this.stopTicker();
 		this.index.clear();
 		this.rows.clear();
+		this.expandedSeen.clear();
+		this.initializing.clear();
 		this.records.clear();
 		this.run = [];
 		this.liveGroups = [];
@@ -403,6 +425,8 @@ export class ToolGroups {
 			for (const member of oldest.members) {
 				this.index.delete(member.toolCallId);
 				this.rows.delete(member.toolCallId);
+				this.expandedSeen.delete(member.toolCallId);
+				this.initializing.delete(member.toolCallId);
 			}
 		}
 	}
@@ -437,20 +461,20 @@ export class ToolGroups {
 	}
 
 	private rebuildRun(): void {
-		const previous = new Map(
-			this.liveGroups.map((group) => [group.members[0]?.toolCallId, group]),
-		);
+		const previous = new Map<string, ToolGroup>();
 		const affected = new Set<string>();
 		for (const group of this.liveGroups) {
-			for (const member of group.members) affected.add(member.toolCallId);
+			for (const member of group.members) {
+				previous.set(member.toolCallId, group);
+				affected.add(member.toolCallId);
+			}
 		}
 		this.liveGroups = buildGroups(this.run);
 		for (const record of this.run) {
 			if (record !== BREAK) this.index.delete(record.toolCallId);
 		}
 		for (const group of this.liveGroups) {
-			const before = previous.get(group.members[0]?.toolCallId);
-			group.expanded = before?.expanded ?? false;
+			group.expanded = group.members.some((member) => previous.get(member.toolCallId)?.expanded === true);
 			group.live = hasPending(group);
 			this.indexGroup(group);
 			for (const member of group.members) affected.add(member.toolCallId);
@@ -485,7 +509,8 @@ export class ToolGroups {
 	}
 
 	private invalidateLeader(toolCallId: string): void {
-		const leader = this.index.get(toolCallId)?.members[0]?.toolCallId;
+		const group = this.index.get(toolCallId);
+		const leader = group === undefined ? undefined : leaderId(group);
 		this.rows.get(toolCallId)?.();
 		if (leader !== undefined && leader !== toolCallId) this.rows.get(leader)?.();
 	}
@@ -494,7 +519,7 @@ export class ToolGroups {
 	private isVisible(toolCallId: string): boolean {
 		if (!this.enabled) return true;
 		const group = this.index.get(toolCallId);
-		return group === undefined || group.expanded || group.members[0]?.toolCallId === toolCallId;
+		return group === undefined || group.expanded || leaderId(group) === toolCallId;
 	}
 
 	private ensureTicker(): void {
@@ -507,7 +532,7 @@ export class ToolGroups {
 		this.tickOn = !this.tickOn;
 		const due = new Set<string>();
 		for (const group of this.liveGroups) {
-			const leader = group.members[0]?.toolCallId;
+			const leader = leaderId(group);
 			if (group.live && leader !== undefined) due.add(leader);
 		}
 		for (const record of this.records.values()) {

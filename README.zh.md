@@ -20,11 +20,11 @@
  ✻ Worked for 1m 12s · done 3:41 PM
 ```
 
-- 连续的 `read`、`grep`、`find`、`ls`、`bash` 调用合并成一行摘要。运行中在 `⎿` 下显示最新的路径、模式或命令；文本、思考或其他工具会开启新组。有调用失败时追加 `(1 failed)`。恢复会话时同样会重建分组。
+- 连续的 `read`、`grep`、`find`、`ls`、`bash` 调用合并成一行摘要并锚定在组尾（最新调用位置）。运行中在 `⎿` 下显示最新的路径、模式或命令；思考块不会拆散分组（开启 `ctrl+t` 隐藏思考时也会清空 `Thinking...` 占位行），只有可见文本或其他工具会开启新组。有调用失败时追加 `(1 failed)`。恢复会话时同样会重建分组。
 - shell 命令运行超过 2 秒后实时显示耗时。
 - 每行使用 `⏺ Tool(args)` 标题和状态点（运行中闪烁、成功绿色、失败红色、中断黄色），结果以 `⎿` 开头。
 - 正常结束且耗时至少 1 秒的运行，末尾显示 `✻ Worked for … · done …`，等待对话框的时间不计入。
-- agent 运行时，工作行显示为 `⬥ Working… (12s · ↓ 1.2k tokens · thinking with high effort)`，菱形脉动、文字扫光。长时间思考依次显示 `thinking more`、`thinking some more`、`almost done thinking`，结束后短暂显示 `thought for 8s`。终端变窄时从中断按键提示开始依次省略细节。流式输出中的 token 数为估算值。
+- agent 运行时，工作行显示为 `Working… (12s · ↓ 1.2k tokens · thinking with high effort)`，仅保留文字扫光、不显示前置图标。长时间思考依次显示 `thinking more`、`thinking some more`、`almost done thinking`，结束后短暂显示 `thought for 8s`。终端变窄时从中断按键提示开始依次省略细节。流式输出中的 token 数为估算值。
 - `ctrl+o` 展开全部；点击摘要行只展开该组。
 - 只改写 pi 自带工具：被其他扩展替换的工具保留其自己的渲染器。
 
@@ -98,7 +98,7 @@ PIUF_COLOR_FOOTER=245
 | `PIUF_COLOR_DIFF_ADDED` | `toolDiffAdded` | diff 新增行 |
 | `PIUF_COLOR_DIFF_REMOVED` | `toolDiffRemoved` | diff 删除行 |
 | `PIUF_COLOR_DIFF_CONTEXT` | `toolDiffContext` | diff 上下文行 |
-| `PIUF_COLOR_SPINNER` | `accent` | Spinner 图标与 `Working…` |
+| `PIUF_COLOR_SPINNER` | `accent` | `Working…` 文字 |
 | `PIUF_COLOR_SPINNER_SHIMMER` | 更浅的 Spinner 色 | Spinner 扫光高亮 |
 | `PIUF_COLOR_SPINNER_DETAIL` | `dim` | `(12s · ↓ 1.2k tokens · …)`；思考文字会向 `SPINNER_SHIMMER` 脉动 |
 

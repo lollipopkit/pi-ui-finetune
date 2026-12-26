@@ -22,16 +22,19 @@ calls the way Claude Code does.
 ```
 
 - Consecutive `read`, `grep`, `find`, `ls` and `bash` calls collapse into one
-  summary row. While running it shows the latest path, pattern or command under
-  `⎿`; text, thinking or any other tool starts a new group. `(1 failed)` is added
-  when a call fails. Groups are rebuilt for resumed sessions too.
+  summary row anchored at the latest call in the run. While running it shows
+  the latest path, pattern or command under `⎿`; thinking blocks do not split a
+  group (and hidden thinking labels are cleared so `ctrl+t` leaves no
+  `Thinking...` placeholder), while visible text or any other tool starts a new
+  group. `(1 failed)` is added when a call fails. Groups are rebuilt for
+  resumed sessions too.
 - Shell commands show their elapsed time once they run longer than 2 seconds.
 - Every row has a `⏺ Tool(args)` header with a status dot (blinking while
   running, green, red, or yellow when interrupted) and a `⎿` result.
 - A run that finishes normally and takes at least a second ends with
   `✻ Worked for … · done …`. Time spent waiting on dialogs is not counted.
-- While the agent works, the working row reads `⬥ Working… (12s · ↓ 1.2k tokens · thinking with high effort)`
-  with a pulsing diamond and a shimmering verb. Long thinking reads `thinking more`, `thinking some more`, then
+- While the agent works, the working row reads `Working… (12s · ↓ 1.2k tokens · thinking with high effort)`
+  with a shimmering verb and no leading spinner glyph. Long thinking reads `thinking more`, `thinking some more`, then
   `almost done thinking`, and `thought for 8s` shows briefly once it ends. Details drop off as the terminal narrows, the interrupt key first. Token counts are estimated while a reply streams.
 - `ctrl+o` expands everything; clicking a summary row expands that group.
 - Only pi's own tools are restyled: a tool replaced by another extension keeps
@@ -112,7 +115,7 @@ PIUF_COLOR_FOOTER=245
 | `PIUF_COLOR_DIFF_ADDED` | `toolDiffAdded` | Added diff lines |
 | `PIUF_COLOR_DIFF_REMOVED` | `toolDiffRemoved` | Removed diff lines |
 | `PIUF_COLOR_DIFF_CONTEXT` | `toolDiffContext` | Diff context lines |
-| `PIUF_COLOR_SPINNER` | `accent` | Spinner glyph and `Working…` |
+| `PIUF_COLOR_SPINNER` | `accent` | `Working…` text |
 | `PIUF_COLOR_SPINNER_SHIMMER` | lighter spinner color | Spinner highlight sweep |
 | `PIUF_COLOR_SPINNER_DETAIL` | `dim` | `(12s · ↓ 1.2k tokens · …)`; thinking pulses toward `SPINNER_SHIMMER` |
 
